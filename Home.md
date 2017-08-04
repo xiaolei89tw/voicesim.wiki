@@ -1,0 +1,177 @@
+Welcome to the voicesim wiki!
+
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+#DO NEVER remove the line above
+from __future__ import print_function
+import os
+
+
+'''
+-p:
+        Set pitch. Value range from -100 to 100 (percent)
+-s:
+        Set speed. Value range from -50 to 300 (percent)
+
+Simulated WAV file by user-defined list of parameters
+
+'''
+
+#plist = [-80, -60, -40, -20, 0, 20, 40, 60, 80, 99]
+#slist = [-49, -25, -10, 0, 20, 50, 100, 150, 200, 299]
+plist = [-60, 0, 60]
+slist = [-25, 0, 50, 100]
+
+'''Here is where the simulation results located'''
+
+outputfolder = 'SimulationData'
+noisyoutput = 'NoisyDataM110'
+
+
+'''If you want to define the background noise by string, DO it here  '''
+noisestring = " \"一二三四五六七八九十一二三四物流其一二三四五六七八九十一二三四物流其\""
+noisefile = "./一二三四五.wav"
+bashCommandNoise = "ekho -o ./" + noisefile + noisestring
+
+
+'''If you already have some prepared background sounds i.e. music, put it here'''
+# noisefile = "./yourfile.wav"
+
+'''The noise file will be added to the voice file with a volume shrinkage and here is where to set the volume of dB decrease '''
+n_db = 5
+
+
+
+
+
+def createNoise():
+  #generate noise wav
+  call_ekho(bashCommandNoise)
+  return "Noise File Created"
+
+
+def call_ekho(bashCommand):
+  import subprocess
+  tempstr = bashCommand.split()
+  process = subprocess.Popen(tempstr, stdout=subprocess.PIPE)
+  output, error = process.communicate()
+  return True
+
+def addnoise(frontfile, noisefile, outfile, n_db):
+  #n_db: the volume decrease
+  from pydub import AudioSegment
+
+  frontwav = AudioSegment.from_wav(frontfile)
+  frontlen = frontwav.duration_seconds * 1000
+  backwav = AudioSegment.from_wav(noisefile)
+  backwav = backwav - n_db
+  bakpart = backwav[:frontlen]
+  combined = frontwav.overlay(backwav)
+  combined.export(outfile, format='wav')
+  return outfile
+
+def BatchNoisy():
+  import csv
+  temp = ["" for x in range(4)]
+  #create background noise if not exist
+  if not os.path.exists(noisefile):
+    createNoise()
+
+  if not os.path.exists(outputfolder):
+    SimulateWav()
+
+  with open('train_original_text.csv', 'rb') as csvfile:
+    print("open csv... ")
+    sreader = csv.reader(csvfile)
+    for row in sreader:
+      for i in range(0,4):
+        if row[i] == '':
+          row[i] = temp[i]
+        else:  temp[i] = row[i]
+      filename = '-'.join(row)
+      for p in plist:
+        for s in slist:
+          tempFolderIn = "./" + outputfolder + "/" + row[0]
+          tempFolderOut = "./" + noisyoutput + "/" + row[0]
+          if not os.path.exists(tempFolderOut):
+            os.makedirs(tempFolderOut)
+          parastr = 'Para-s' + str(s) + '-p' + str(p)
+          frontfile = tempFolderIn + "/" + filename + parastr + ".wav"
+          outfile = tempFolderOut + "/" + filename + parastr + "DecDB" + str(n_db)+".wav"
+          print([frontfile + noisefile])
+          if os.path.exists(frontfile):
+            addnoise(frontfile, noisefile, outfile, n_db)
+  return outfile
+
+
+
+def SimulateWav():
+  if (os.path.isdir(outputfolder)) :
+    import csv
+    temp = ["" for x in range(4)]
+    with open('train_original_text.csv', 'rb') as csvfile:
+      print("open csv... ")
+      spamreader = csv.reader(csvfile)
+      for row in spamreader:
+        print(row)
+        for i in range(0,4):
+          if row[i] == '':
+            row[i] = temp[i]
+          else:  temp[i] = row[i]
+        filename = '-'.join(row)
+        tempFolder = "./" + outputfolder + "/" + row[0]
+        if not os.path.exists(tempFolder):
+          os.makedirs(tempFolder)
+        for p in plist:
+          for s in slist:
+            parastr = 'Para-s' + str(s) + '-p' + str(p)
+            bashCommandtemp = "ekho -s " + str(s) + " -p " + str(p) + " -o " + tempFolder + "/" + filename + parastr + ".wav \""+row[4]+"\""
+            print(bashCommandtemp)
+            call_ekho(bashCommandtemp)
+
+  return True
+
+
+def SimulateWavByID(classid):
+  if (os.path.isdir(outputfolder)) :
+    import csv
+    temp = ["" for x in range(4)]
+    with open('train_original_text.csv', 'rb') as csvfile:
+      print("open csv... ")
+      spamreader = csv.reader(csvfile)
+      for row in spamreader:
+        print(row)
+        for i in range(0,4):
+          if row[i] == '':
+            row[i] = temp[i]
+          else:  temp[i] = row[i]
+        filename = '-'.join(row)
+        if row[0] == classid:
+          tempFolder = "./SimulationData/" + classid
+          if not os.path.exists(tempFolder):
+            os.makedirs(tempFolder)
+          for p in plist:
+            for s in slist:
+              parastr = 'Para-s' + str(s) + '-p' + str(p)
+              bashCommandtemp = "ekho -s " + str(s) + " -p " + str(p) + " -o " + tempFolder + "/" + filename + parastr + ".wav \""+row[4]+"\""
+              print(bashCommandtemp)
+              call_ekho(bashCommandtemp)
+
+  return True
+
+
+'''
+Run SimulateWav() to get the wav Simulated in the outputfolder
+This might take  approx. 8 hours to create a 48G set with 6,992*len(plist)*len(slist).
+In this sample we do have 769,120 wav files
+
+Run BatchNoisy() to get the wav with Noise Simulated in the noisyoutput folder
+
+'''
+
+if __name__ == '__main__':
+
+  # SimulateWav()
+  # SimulateWavByID('1005')
+  # SimulateWavByID('1082')
+  BatchNoisy()
